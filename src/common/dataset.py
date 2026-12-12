@@ -1,10 +1,10 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "att_faces"
+DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "att_faces"
 
 
 def load_dataset(data_dir=DATA_DIR):
@@ -36,3 +36,4 @@ if __name__ == "__main__":
     print("Label shape:", labels.shape)
     print("Number of subjects:", len(np.unique(labels)))
     print("Pixel range:", images.min(), images.max())
+

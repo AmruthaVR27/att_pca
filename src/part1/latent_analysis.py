@@ -1,9 +1,9 @@
-import numpy as np
+﻿import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.manifold import TSNE
 
-from dataset import load_dataset
-from pca import extract_eigenfaces
+from src.common.dataset import load_dataset
+from src.part1.pca import extract_eigenfaces
 from sklearn.metrics import silhouette_score
 
 
@@ -45,7 +45,7 @@ def visualize_latent_space(Z, labels):
 
     plt.tight_layout()
     plt.savefig(
-        "results/figures/latent_space.png",
+        "results/part1/latent_space.png",
         dpi=300,
         bbox_inches="tight"
     )
@@ -64,3 +64,7 @@ if __name__ == "__main__":
 
     visualize_latent_space(Z, labels)
     evaluate_latent_space(Z, labels)
+
+
+
+

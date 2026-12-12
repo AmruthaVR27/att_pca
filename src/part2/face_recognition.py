@@ -1,10 +1,10 @@
-
+﻿
 import numpy as np
 import matplotlib.pyplot as plt
 
 from pathlib import Path
 from PIL import Image
-from skimage import data, img_as_ubyte
+# from skimage import data, img_as_ubyte
 from sklearn.decomposition import PCA
 from sklearn.model_selection import GroupKFold
 from sklearn.metrics import (
@@ -15,52 +15,54 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay
 )
 
-from data_split import split_dataset
+from src.common.data_split import split_dataset
 
 
 RESULTS_DIR = (
-    Path(__file__).resolve().parent.parent
-    / "results" / "classification_lr"
+    Path(__file__).resolve().parents[2]
+    / "results" / "part2"
 )
 
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def load_testing_non_faces():
+def load_testing_non_faces(n_samples=50, seed=42):
+    data_dir = (
+        Path(__file__).resolve().parents[2]
+        / "data" / "caltech101" / "101_ObjectCategories"
+    )
 
-    samples = [
-        data.coffee(),
-        data.coins(),
-        data.clock(),
-        data.chelsea(),
-        data.rocket(),
-        data.horse(),
-        data.brick(),
-        data.grass(),
-        data.gravel(),
-        data.moon(),
-        data.page(),
-        data.text(),
-        data.checkerboard()
-    ]
+    excluded_categories = {
+        "faces",
+        "faces_easy",
+        "background_google",
+        "buddha",
+        "dollar_bill"
+    }
 
-    images = []
+    image_paths = sorted([
+        path
+        for path in data_dir.glob("*/*.jpg")
+        if path.parent.name.lower() not in excluded_categories
+    ])
 
-    for sample in samples:
+    rng = np.random.default_rng(seed)
 
-        sample = img_as_ubyte(sample)
+    selected_indices = rng.choice(
+        len(image_paths),
+        size=n_samples,
+        replace=False
+    )
 
-        image = Image.fromarray(sample).convert("L")
-        image = image.resize((92, 112))
+    non_faces = []
 
-        image = np.asarray(
-            image, dtype=np.float32
-        ) / 255.0
+    for idx in selected_indices:
+        with Image.open(image_paths[idx]) as image:
+            image = image.convert("L").resize((92, 112))
+            image = np.asarray(image, dtype=np.float32) / 255.0
+            non_faces.append(image.flatten())
 
-        images.append(image.flatten())
-
-    return np.array(images)
-
+    return np.asarray(non_faces)
 
 def reconstruction_error(pca, images):
 
@@ -230,3 +232,7 @@ def face_recognition(n_components=50):
 
 if __name__ == "__main__":
     face_recognition()
+
+
+
+

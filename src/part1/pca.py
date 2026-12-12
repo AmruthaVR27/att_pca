@@ -1,7 +1,7 @@
-import numpy as np
+﻿import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.decomposition import PCA
-from dataset import load_dataset
+from src.common.dataset import load_dataset
 
 
 def extract_eigenfaces(images):
@@ -69,3 +69,6 @@ if __name__ == "__main__":
     plt.show()
     
     plot_explained_variance(pca)
+
+
+

@@ -1,12 +1,12 @@
-import numpy as np
+﻿import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 from sklearn.metrics import silhouette_score
 from skimage.metrics import structural_similarity as ssim
 
-from dataset import load_dataset
-from pca import extract_eigenfaces
-from reconstruction import reconstruct_image
+from src.common.dataset import load_dataset
+from src.part1.pca import extract_eigenfaces
+from src.part1.reconstruction import reconstruct_image
 
 
 def analyze_representation(images, labels, pca, Z):
@@ -66,8 +66,8 @@ def analyze_representation(images, labels, pca, Z):
     plt.tight_layout()
 
     output_dir = (
-        Path(__file__).resolve().parents[1]
-        / "results" / "figures"
+        Path(__file__).resolve().parents[2]
+        / "results" / "part1"
     )
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -86,3 +86,6 @@ if __name__ == "__main__":
     pca, Z = extract_eigenfaces(images)
 
     analyze_representation(images, labels, pca, Z)
+
+
+

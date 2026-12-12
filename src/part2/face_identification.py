@@ -1,4 +1,4 @@
-
+﻿
 import numpy as np
 
 from sklearn.linear_model import LogisticRegression
@@ -8,10 +8,10 @@ from sklearn.metrics import (
     confusion_matrix
 )
 
-from classification_pca import prepare_pca_features
+from src.common.classification_pca import prepare_pca_features
 
 
-def face_identification(n_components=50, lam=1.0):
+def face_identification(n_components=50, lam=0.1):
 
     (
         pca,
@@ -84,3 +84,8 @@ def face_identification(n_components=50, lam=1.0):
 
 if __name__ == "__main__":
     face_identification()
+
+
+
+
+

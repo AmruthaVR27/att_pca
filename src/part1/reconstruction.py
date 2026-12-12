@@ -1,8 +1,8 @@
-import numpy as np
+﻿import numpy as np
 import matplotlib.pyplot as plt
 from skimage.metrics import structural_similarity as ssim
-from dataset import load_dataset
-from pca import extract_eigenfaces
+from src.common.dataset import load_dataset
+from src.part1.pca import extract_eigenfaces
 
 
 def reconstruct_image(image, pca, k):
@@ -83,3 +83,6 @@ if __name__ == "__main__":
         images, pca, indices, k_values
     )
     evaluate_reconstruction(images, pca, k_values)
+
+
+

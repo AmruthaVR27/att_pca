@@ -1,88 +1,101 @@
+﻿
 import numpy as np
-
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.metrics import accuracy_score
+from sklearn.metrics import classification_report
+from sklearn.metrics import confusion_matrix
 
-from classification_pca import prepare_pca_features
+from src.common.classification_pca import prepare_pca_features
+from src.common.data_split import split_dataset
 
 
-def compare_identification(n_components=50, k=3):
+def face_identification(n_components=50, k=3):
 
     (
         pca,
-        X_train_pca,
-        y_train,
-        X_known_pca,
-        y_known,
-        X_unknown_pca,
-        y_unknown
-    ) = prepare_pca_features(
-        n_components=n_components
+        X_train, y_train,
+        X_known, y_known,
+        X_unknown, y_unknown
+    ) = prepare_pca_features(n_components)
+
+    # Initialize KNN classifier
+    knn = KNeighborsClassifier(
+        n_neighbors=k,
+        metric="euclidean",
+        weights="uniform"
     )
 
-    # Fixed configurations
-    alphas = [0.0, -0.75]
+    # Train the classifier
+    knn.fit(X_train, y_train)
 
-    results = {}
+    # Predict identities of known test faces
+    predictions = knn.predict(X_known)
 
-    for alpha in alphas:
+    # Calculate accuracy
+    accuracy = accuracy_score(y_known, predictions)
 
-        weight_matrix = np.diag(
-            pca.explained_variance_ ** (-alpha)
-        )
+    correct = np.sum(predictions == y_known)
 
-        knn = KNeighborsClassifier(
-            n_neighbors=k,
-            metric="mahalanobis",
-            metric_params={"VI": weight_matrix},
-            algorithm="brute"
-        )
+    print("K value:", k)
+    print("PCA components:", n_components)
+    print("Training subjects:", len(np.unique(y_train)))
+    print("Training images:", len(X_train))
+    print("Testing images:", len(X_known))
 
-        knn.fit(X_train_pca, y_train)
+    print("\nCorrect identifications:",
+          correct, "/", len(y_known))
 
-        predictions = knn.predict(X_known_pca)
+    print(f"Identification accuracy: {accuracy * 100:.2f}%")
 
-        accuracy = accuracy_score(
-            y_known, predictions
-        )
+    print("\nClassification Report:")
+    print(classification_report(
+        y_known,
+        predictions,
+        zero_division=0
+    ))
 
-        correct = np.sum(predictions == y_known)
+    print("\nIncorrect Predictions:")
 
-        results[alpha] = accuracy
+    for i in range(len(y_known)):
 
-        print("\n" + "=" * 50)
+        if predictions[i] != y_known[i]:
 
-        print("Alpha:", alpha)
-        print("Correct predictions:",
-              correct, "/", len(y_known))
-
-        print(f"Identification accuracy: {accuracy * 100:.2f}%")
-
-        print("\nIncorrect predictions:")
-
-        incorrect = np.where(
-            predictions != y_known
-        )[0]
-
-        for idx in incorrect:
             print(
-                f"Image {idx}: "
-                f"Actual = {y_known[idx]}, "
-                f"Predicted = {predictions[idx]}"
+                f"Image {i + 1}: "
+                f"Actual subject = {y_known[i]}, "
+                f"Predicted subject = {predictions[i]}"
             )
 
-    print("\nFINAL COMPARISON")
+    matrix = confusion_matrix(y_known, predictions)
 
-    print(f"Euclidean KNN: {results[0.0] * 100:.2f}%")
+    print("\nConfusion Matrix Shape:", matrix.shape)
 
-    print(f"Weighted KNN: {results[-0.75] * 100:.2f}%")
+    return knn, y_known, predictions
 
-    improvement = (
-        results[-0.75] - results[0.0]
-    ) * 100
+def pixel_space_identification():
 
-    print(f"Improvement: {improvement:+.2f} pp")
+    X_train, y_train, X_known, y_known, _, _ = split_dataset()
 
+    X_train = X_train.reshape(len(X_train), -1)
+    X_known = X_known.reshape(len(X_known), -1)
+
+    knn = KNeighborsClassifier(
+        n_neighbors=3,
+        metric="euclidean",
+        weights="uniform"
+    )
+
+    knn.fit(X_train, y_train)
+    predictions = knn.predict(X_known)
+
+    print("\nKNN in Original Pixel Space")
+    print("Feature dimensions:", X_train.shape[1])
+    print("Correct identifications:",
+          np.sum(predictions == y_known), "/", len(y_known))
+    print(f"Accuracy: {accuracy_score(y_known, predictions):.2%}")
 
 if __name__ == "__main__":
-    compare_identification()
+    face_identification()
+    pixel_space_identification()
+
+

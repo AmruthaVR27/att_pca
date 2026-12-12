@@ -1,4 +1,4 @@
-
+﻿
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -12,12 +12,12 @@ from sklearn.metrics import (
     ConfusionMatrixDisplay
 )
 
-from data_split import split_dataset
+from src.common.data_split import split_dataset
 
 
 RESULTS_DIR = (
-    Path(__file__).resolve().parent.parent
-    / "results" / "classification_lr"
+    Path(__file__).resolve().parents[2]
+    / "results" / "part2"
 )
 
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -361,3 +361,7 @@ def classification_analysis():
 
 if __name__ == "__main__":
     classification_analysis()
+
+
+
+

@@ -1,9 +1,9 @@
-import numpy as np
+﻿import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-from dataset import load_dataset
-from pca import extract_eigenfaces
+from src.common.dataset import load_dataset
+from src.part1.pca import extract_eigenfaces
 
 
 def visualize_error_maps(images, pca, Z):
@@ -54,8 +54,8 @@ def visualize_error_maps(images, pca, Z):
     fig.suptitle("Spatial Reconstruction Error")
 
     output_dir = (
-        Path(__file__).resolve().parents[1]
-        / "results" / "figures"
+        Path(__file__).resolve().parents[2]
+        / "results" / "part1"
     )
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -73,3 +73,6 @@ if __name__ == "__main__":
     pca, Z = extract_eigenfaces(images)
 
     visualize_error_maps(images, pca, Z)
+
+
+

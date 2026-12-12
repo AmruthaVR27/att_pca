@@ -1,6 +1,6 @@
-
+﻿
 import numpy as np
-from dataset import load_dataset
+from src.common.dataset import load_dataset
 
 
 def split_dataset(seed=42):
@@ -69,3 +69,5 @@ if __name__ == "__main__":
           len(X_train) +
           len(X_known_test) +
           len(X_unknown_test))
+
+

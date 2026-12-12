@@ -1,9 +1,9 @@
-import numpy as np
+﻿import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-from dataset import load_dataset
-from pca import extract_eigenfaces
+from src.common.dataset import load_dataset
+from src.part1.pca import extract_eigenfaces
 
 
 def manipulate_eigenfaces(images, pca, Z, image_idx=0):
@@ -50,8 +50,8 @@ def manipulate_eigenfaces(images, pca, Z, image_idx=0):
     plt.tight_layout()
 
     output_dir = (
-        Path(__file__).resolve().parents[1]
-        / "results" / "figures"
+        Path(__file__).resolve().parents[2]
+        / "results" / "part1"
     )
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -68,3 +68,6 @@ if __name__ == "__main__":
     pca, Z = extract_eigenfaces(images)
 
     manipulate_eigenfaces(images, pca, Z)
+
+
+

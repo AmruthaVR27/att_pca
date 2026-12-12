@@ -1,7 +1,7 @@
-
+﻿
 import numpy as np
 from sklearn.decomposition import PCA
-from data_split import split_dataset
+from src.common.data_split import split_dataset
 
 
 def prepare_pca_features(n_components=50):
@@ -62,3 +62,5 @@ if __name__ == "__main__":
     print("variance:",
           round(np.sum(pca.explained_variance_ratio_) * 100, 2),
           "%")
+
+
