@@ -1,48 +1,71 @@
 
 import numpy as np
+import matplotlib.pyplot as plt
 
+from pathlib import Path
 from PIL import Image
 from skimage import data
+from skimage.util import img_as_ubyte
+
 from sklearn.decomposition import PCA
 from sklearn.neighbors import NearestNeighbors
 from sklearn.model_selection import GroupKFold
-
 from sklearn.metrics import (
-    classification_report,
-    confusion_matrix,
     accuracy_score,
-    balanced_accuracy_score
+    balanced_accuracy_score,
+    ConfusionMatrixDisplay
 )
 
 from data_split import split_dataset
 
 
+RESULTS_DIR = (
+    Path(__file__).resolve().parent.parent
+    / "results"
+    / "classification"
+)
+
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+# Prepare facial images
+def prepare_images(images):
+
+    images = np.asarray(images, dtype=np.float32)
+
+    if images.max() > 1.0:
+        images = images / 255.0
+
+    return images.reshape(len(images), -1)
+
+
+# Load non-facial testing images
 def load_non_faces():
 
-    samples = [
-        data.coffee(),
-        data.coins(),
-        data.clock(),
-        data.chelsea(),
-        data.rocket(),
-        data.horse(),
-        data.brick(),
-        data.grass(),
-        data.gravel(),
-        data.moon(),
-        data.page(),
-        data.text(),
-        data.checkerboard()
-    ]
+    samples = {
+        "coffee": data.coffee(),
+        "coins": data.coins(),
+        "clock": data.clock(),
+        "chelsea": data.chelsea(),
+        "rocket": data.rocket(),
+        "horse": data.horse(),
+        "brick": data.brick(),
+        "grass": data.grass(),
+        "gravel": data.gravel(),
+        "moon": data.moon(),
+        "page": data.page(),
+        "text": data.text(),
+        "checkerboard": data.checkerboard()
+    }
 
     images = []
 
-    for sample in samples:
+    for name, sample in samples.items():
 
-        if sample.dtype == bool:
-            sample = sample.astype(np.uint8) * 255
+        sample = img_as_ubyte(sample)
 
-        image = Image.fromarray(sample).convert("L")
+        image = Image.fromarray(sample)
+        image = image.convert("L")
         image = image.resize((92, 112))
 
         image = np.asarray(
@@ -51,33 +74,38 @@ def load_non_faces():
 
         images.append(image.flatten())
 
-    return np.array(images)
+    return np.asarray(images), list(samples.keys())
 
 
-def calculate_scores(pca, knn, images):
+# Calculate KNN distance
+def calculate_knn_distance(knn, features):
 
-    # Extract PCA features
-    features = pca.transform(images)
-
-    # Calculate KNN distances
     distances, _ = knn.kneighbors(features)
 
-    knn_scores = distances.mean(axis=1)
+    return np.mean(distances, axis=1)
 
-    # Reconstruct original images
+
+# Calculate PCA reconstruction error
+def calculate_reconstruction_error(pca, images):
+
+    features = pca.transform(images)
+
     reconstructed = pca.inverse_transform(features)
 
-    # Calculate reconstruction MSE
-    reconstruction_errors = np.mean(
+    errors = np.mean(
         (images - reconstructed) ** 2,
         axis=1
     )
 
-    return knn_scores, reconstruction_errors
+    return errors
 
 
+# Determine thresholds using cross-validation
 def calculate_thresholds(
-    X_train, y_train, n_components=50, k=3
+    X_train,
+    y_train,
+    n_components=50,
+    k=3
 ):
 
     cv = GroupKFold(n_splits=5)
@@ -86,18 +114,29 @@ def calculate_thresholds(
     validation_errors = []
 
     for train_idx, val_idx in cv.split(
-        X_train, y_train, groups=y_train
+        X_train,
+        y_train,
+        groups=y_train
     ):
 
+        fold_train = X_train[train_idx]
+        fold_val = X_train[val_idx]
+
+        # Train PCA on the training fold
         pca = PCA(
             n_components=n_components,
             svd_solver="full"
         )
 
         train_features = pca.fit_transform(
-            X_train[train_idx]
+            fold_train
         )
 
+        val_features = pca.transform(
+            fold_val
+        )
+
+        # Fit nearest neighbors
         knn = NearestNeighbors(
             n_neighbors=k,
             metric="euclidean"
@@ -105,62 +144,186 @@ def calculate_thresholds(
 
         knn.fit(train_features)
 
-        distances, errors = calculate_scores(
-            pca,
+        distances = calculate_knn_distance(
             knn,
-            X_train[val_idx]
+            val_features
+        )
+
+        errors = calculate_reconstruction_error(
+            pca,
+            fold_val
         )
 
         validation_distances.extend(distances)
         validation_errors.extend(errors)
 
-    # Thresholds from training-only validation
+    # Distance threshold
     distance_threshold = np.percentile(
-        validation_distances, 95
+        validation_distances,
+        95
     )
 
+    # Reconstruction error threshold
     reconstruction_threshold = np.percentile(
-        validation_errors, 97.5
+        validation_errors,
+        97.5
     )
 
-    return (
-        distance_threshold,
-        reconstruction_threshold
+    return distance_threshold, reconstruction_threshold
+
+
+# Evaluate recognition results
+def evaluate_results(
+    method_name,
+    predictions,
+    y_true,
+    n_known,
+    n_unknown,
+    non_face_names,
+    filename
+):
+
+    unknown_end = n_known + n_unknown
+
+    known_correct = np.sum(
+        predictions[:n_known] == 1
     )
 
+    unknown_correct = np.sum(
+        predictions[n_known:unknown_end] == 1
+    )
 
+    non_face_correct = np.sum(
+        predictions[unknown_end:] == 0
+    )
+
+    accuracy = accuracy_score(
+        y_true,
+        predictions
+    )
+
+    balanced_accuracy = balanced_accuracy_score(
+        y_true,
+        predictions
+    )
+
+    # Print recognition results
+    print(f"\n{method_name}")
+
+    print(
+        f"Known faces recognized: "
+        f"{known_correct}/{n_known}"
+    )
+
+    print(
+        f"Unknown faces recognized: "
+        f"{unknown_correct}/{n_unknown}"
+    )
+
+    print(
+        f"Non-faces rejected: "
+        f"{non_face_correct}/{len(non_face_names)}"
+    )
+
+    print(
+        f"Overall accuracy: "
+        f"{accuracy * 100:.2f}%"
+    )
+
+    print(
+        f"Balanced accuracy: "
+        f"{balanced_accuracy * 100:.2f}%"
+    )
+
+    # Generate confusion matrix
+    fig, ax = plt.subplots(figsize=(6, 5))
+
+    ConfusionMatrixDisplay.from_predictions(
+        y_true,
+        predictions,
+        labels=[0, 1],
+        display_labels=["Non-face", "Face"],
+        cmap="Blues",
+        values_format="d",
+        ax=ax
+    )
+
+    ax.set_title(method_name)
+
+    plt.tight_layout()
+
+    plt.savefig(
+        RESULTS_DIR / filename,
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    plt.close(fig)
+
+
+# Face recognition experiment
 def face_recognition(n_components=50, k=3):
 
+    # Load dataset
     (
-        X_train, y_train,
-        X_known, y_known,
-        X_unknown, y_unknown
+        X_train,
+        y_train,
+        X_known,
+        y_known,
+        X_unknown,
+        y_unknown
     ) = split_dataset()
 
-    X_train = X_train.reshape(len(X_train), -1)
+    n_known = len(X_known)
+    n_unknown = len(X_unknown)
 
-    X_known = X_known.reshape(len(X_known), -1)
+    y_train = np.asarray(y_train)
 
-    X_unknown = X_unknown.reshape(
-        len(X_unknown), -1
+    X_train = prepare_images(X_train)
+    X_known = prepare_images(X_known)
+    X_unknown = prepare_images(X_unknown)
+
+    # Load non-faces for testing only
+    X_non_faces, non_face_names = load_non_faces()
+
+    print("FACE RECOGNITION USING KNN")
+    print("PCA components:", n_components)
+    print("Number of neighbors:", k)
+    print("Training images:", len(X_train))
+    print("Known test faces:", n_known)
+    print("Unknown test faces:", n_unknown)
+    print("Non-face test images:", len(X_non_faces))
+
+    # Calculate thresholds
+    (
+        distance_threshold,
+        reconstruction_threshold
+    ) = calculate_thresholds(
+        X_train,
+        y_train,
+        n_components,
+        k
     )
 
-    non_faces = load_non_faces()
-
-    # Calculate thresholds using training data
-    distance_threshold, reconstruction_threshold = (
-        calculate_thresholds(
-            X_train, y_train, n_components, k
-        )
+    print(
+        f"\nKNN distance threshold: "
+        f"{distance_threshold:.4f}"
     )
 
-    # Fit final PCA
+    print(
+        f"PCA reconstruction threshold: "
+        f"{reconstruction_threshold:.8f}"
+    )
+
+    # Fit PCA on training faces
     pca = PCA(
         n_components=n_components,
         svd_solver="full"
     )
 
-    train_features = pca.fit_transform(X_train)
+    train_features = pca.fit_transform(
+        X_train
+    )
 
     # Fit KNN
     knn = NearestNeighbors(
@@ -170,123 +333,74 @@ def face_recognition(n_components=50, k=3):
 
     knn.fit(train_features)
 
-    # Combine all test images
-    X_test = np.concatenate([
+    # Combine testing images
+    X_test = np.vstack([
         X_known,
         X_unknown,
-        non_faces
+        X_non_faces
     ])
 
+    # 1 = Face, 0 = Non-face
     y_true = np.concatenate([
-        np.ones(len(X_known), dtype=int),
-        np.ones(len(X_unknown), dtype=int),
-        np.zeros(len(non_faces), dtype=int)
+        np.ones(n_known, dtype=int),
+        np.ones(n_unknown, dtype=int),
+        np.zeros(len(X_non_faces), dtype=int)
     ])
 
-    distances, errors = calculate_scores(
-        pca, knn, X_test
+    test_features = pca.transform(X_test)
+
+    # Calculate KNN distances
+    distances = calculate_knn_distance(
+        knn,
+        test_features
     )
 
-    # Original KNN baseline
-    baseline_predictions = (
+    # Calculate PCA reconstruction errors
+    errors = calculate_reconstruction_error(
+        pca,
+        X_test
+    )
+
+    # Method 1: KNN
+    predictions_knn = (
         distances <= distance_threshold
     ).astype(int)
 
-    # Improved combined method
-    predictions = (
-        (distances <= distance_threshold) &
+    # Method 2: KNN with PCA reconstruction
+    predictions_combined = (
+        (distances <= distance_threshold)
+        &
         (errors <= reconstruction_threshold)
     ).astype(int)
 
-    known_end = len(X_known)
-
-    unknown_end = (
-        len(X_known) + len(X_unknown)
-    )
-
-    known_predictions = predictions[:known_end]
-
-    unknown_predictions = predictions[
-        known_end:unknown_end
-    ]
-
-    non_face_predictions = predictions[unknown_end:]
-
-    print("K value:", k)
-    print("PCA components:", n_components)
-
-    print("Distance threshold:", distance_threshold)
-
-    print(
-        "Reconstruction threshold:",
-        reconstruction_threshold
-    )
-
-    print(
-        "\nKnown faces correctly recognized:",
-        known_predictions.sum(),
-        "/", len(X_known)
-    )
-
-    print(
-        "Unknown faces correctly recognized:",
-        unknown_predictions.sum(),
-        "/", len(X_unknown)
-    )
-
-    print(
-        "Non-faces correctly recognized:",
-        (non_face_predictions == 0).sum(),
-        "/", len(non_faces)
-    )
-
-    print("\nClassification Report:")
-
-    print(classification_report(
+    # Evaluate KNN
+    evaluate_results(
+        "KNN",
+        predictions_knn,
         y_true,
-        predictions,
-        labels=[0, 1],
-        target_names=["Non-face", "Face"],
-        zero_division=0
-    ))
+        n_known,
+        n_unknown,
+        non_face_names,
+        "recognition_knn_only.png"
+    )
 
-    print("Confusion Matrix:")
+    # Evaluate KNN with PCA reconstruction
+    evaluate_results(
+        "KNN with PCA Reconstruction",
+        predictions_combined,
+        y_true,
+        n_known,
+        n_unknown,
+        non_face_names,
+        "recognition_knn_reconstruction.png"
+    )
 
-    print(confusion_matrix(
-        y_true, predictions, labels=[0, 1]
-    ))
-
-    # Compare both methods
-    print("\nBaseline vs Improved Method")
-
-    for name, pred in [
-        ("KNN Only", baseline_predictions),
-        ("KNN + Reconstruction", predictions)
-    ]:
-
-        print("\nMethod:", name)
-
-        print(
-            "Accuracy:",
-            round(accuracy_score(y_true, pred) * 100, 2),
-            "%"
-        )
-
-        print(
-            "Balanced Accuracy:",
-            round(
-                balanced_accuracy_score(y_true, pred)
-                * 100, 2
-            ),
-            "%"
-        )
-
-        print(
-            "Non-face rejection:",
-            (pred[unknown_end:] == 0).sum(),
-            "/", len(non_faces)
-        )
+    print("\nImages saved to:", RESULTS_DIR)
 
 
 if __name__ == "__main__":
-    face_recognition()
+
+    face_recognition(
+        n_components=50,
+        k=3
+    )
