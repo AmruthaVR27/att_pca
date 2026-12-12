@@ -59,6 +59,6 @@ if __name__ == "__main__":
 
     print("Number of eigenfaces:", pca.n_components_)
 
-    print("Explained variance:",
+    print("variance:",
           round(np.sum(pca.explained_variance_ratio_) * 100, 2),
           "%")
